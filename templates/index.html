@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Q-Med | Quantum Medical AI</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg: #f4f7f6;
+            --card: #ffffff;
+            --primary: #6c63ff; 
+            --secondary: #3f3d56; 
+            --accent: #b8e994;
+        }
+        body { 
+            background: var(--bg); color: var(--secondary); 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            margin: 0; padding: 40px; 
+        }
+        .container { 
+            max-width: 1000px; margin: auto; background: var(--card); 
+            padding: 40px; border-radius: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); 
+        }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 30px; }
+        .upload-card { 
+            background: #f9f9ff; border: 2px dashed #d1d1f5; 
+            padding: 30px; border-radius: 20px; text-align: center; 
+        }
+        #preview { width: 100%; border-radius: 15px; margin-top: 15px; display: none; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .btn { 
+            background: var(--primary); color: white; border: none; 
+            padding: 15px 30px; border-radius: 12px; font-weight: bold; 
+            cursor: pointer; width: 100%; margin-top: 20px; transition: 0.3s;
+        }
+        .btn:hover { opacity: 0.9; transform: translateY(-2px); }
+        .metrics-table { width: 100%; border-collapse: collapse; background: white; border-radius: 15px; overflow: hidden; }
+        .metrics-table td, th { padding: 15px; border-bottom: 1px solid #eee; text-align: left; }
+        .chart-box { margin-top: 40px; background: white; padding: 20px; border-radius: 20px; height: 350px; }
+        
+        /* Analysis Result Styling */
+        #diagnosis-tag { 
+            margin-top: 20px; font-size: 22px; font-weight: bold; 
+            padding: 20px; border-radius: 15px; display: none;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0px rgba(108, 99, 255, 0.2); }
+            70% { box-shadow: 0 0 0 15px rgba(108, 99, 255, 0); }
+            100% { box-shadow: 0 0 0 0px rgba(108, 99, 255, 0); }
+        }
+
+        /* Dynamic Summary Styling */
+        #dynamic-summary {
+            display: none; margin-top: 20px; padding: 20px; 
+            background: #f0f0ff; border-radius: 15px; 
+            border-left: 5px solid var(--primary);
+            text-align: left; font-size: 14px;
+            animation: slideIn 0.5s ease-out;
+        }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+
+        .progress-container { background: rgba(0,0,0,0.1); border-radius: 10px; height: 8px; margin: 10px 0; overflow: hidden; }
+        .progress-fill { background: var(--primary); height: 100%; width: 0%; transition: width 1s ease-in-out; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .spinner { border: 4px solid #f3f3f3; border-top: 4px solid var(--primary); border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; display: inline-block; vertical-align: middle; margin-right: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Q-Med: Hybrid Quantum Intelligence for X-Ray Analysis</h1>
+    <p>Real-time Pulmonary Analysis: <strong>RESNET18</strong> vs <strong>Hybrid Quantum VQC</strong></p>
+
+    <div class="grid">
+        <div class="upload-card">
+            <div id="drop-text" style="cursor:pointer" onclick="document.getElementById('fileInput').click()">
+                <strong style="font-size: 1.2em;">[ CLICK TO UPLOAD X-RAY ]</strong>
+            </div>
+            <img id="preview" src="#">
+            <input type="file" id="fileInput" style="display:none" onchange="handlePreview(this)">
+            
+            <button id="run-btn" class="btn" onclick="analyze()">RUN LIVE COMPARISON</button>
+            <div id="diagnosis-tag"></div>
+            <button id="reset-btn" class="btn" style="display:none; background:#57606f;" onclick="resetUI()">← NEW ANALYSIS</button>
+        </div>
+
+        <div id="stats-container" style="display: none;">
+            <table class="metrics-table">
+                <thead>
+                    <tr><th>Metric</th><th>ResNet18</th><th>VQC (Hybrid)</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Inference Time</td><td id="c-time">-</td><td id="q-time">-</td></tr>
+                    <tr>
+                        <td>Parameters</td>
+                        <td id="c-params">-</td>
+                        <td><span id="q-params">-</span> <small style="background: var(--accent); padding: 3px 7px; border-radius: 6px; font-size: 10px; font-weight: bold;">EFFICIENT</small></td>
+                    </tr>
+                    <tr><td>Model Accuracy</td><td id="c-acc">-</td><td id="q-acc" style="color:var(--primary); font-weight:bold;">-</td></tr>
+                    <tr><td>Est. Training Time</td><td id="c-train">-</td><td id="q-train">-</td></tr>
+                </tbody>
+            </table>
+
+            <div id="dynamic-summary"></div>
+        </div>
+    </div>
+    <div id="parameter-analysis" style="display: none; margin-top: 20px; padding: 20px; background: #fffbe6; border-radius: 15px; border: 1px solid #ffe58f; border-left: 6px solid #ffc107;">
+    <strong style="color: #856404; font-size: 16px;">🎓 Parameter Impact Analysis</strong>
+    <div id="analysis-text" style="margin-top: 10px; font-size: 14px; line-height: 1.6; color: #555;">
+        </div>
+    </div>
+
+    <div id="chart-container" class="chart-box" style="display: none;">
+        <canvas id="compChart"></canvas>
+    </div>
+</div>
+
+<script>
+    let chart;
+    const ctx = document.getElementById('compChart').getContext('2d');
+
+    function initChart() {
+        chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Accuracy (%)', 'Inference Latency (ms)'],
+                datasets: [
+                    { label: 'ResNet18', data: [0, 0], backgroundColor: '#8884d8' },
+                    { label: 'QITC Hybrid VQC', data: [0, 0], backgroundColor: '#6c63ff' }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+        });
+    }
+    initChart();
+
+    function handlePreview(input) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('preview').src = e.target.result;
+                document.getElementById('preview').style.display = 'block';
+                document.getElementById('drop-text').style.display = 'none';
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+    function resetUI() {
+    // 1. Clear the file inputs and previews
+    document.getElementById('fileInput').value = "";
+    document.getElementById('preview').style.display = 'none';
+    document.getElementById('drop-text').style.display = 'block';
+    // Add this inside your resetUI() function
+    document.getElementById('parameter-analysis').style.display = 'none';
+    
+    // 2. Hide the results and analysis tags
+    document.getElementById('diagnosis-tag').style.display = 'none';
+    document.getElementById('stats-container').style.display = 'none';
+    document.getElementById('chart-container').style.display = 'none';
+    document.getElementById('dynamic-summary').style.display = 'none';
+    
+    // 3. Reset the buttons
+    document.getElementById('reset-btn').style.display = 'none';
+    document.getElementById('run-btn').style.display = 'block';
+    
+    // 4. Clear the table text (Optional but cleaner)
+    document.getElementById('c-time').innerText = "-";
+    document.getElementById('q-time').innerText = "-";
+    document.getElementById('c-acc').innerText = "-";
+    document.getElementById('q-acc').innerText = "-";
+    document.getElementById('c-train').innerText = "-"; // Clear the new metric
+    document.getElementById('q-train').innerText = "-"; // Clear the new metric
+
+    // 5. Reset the Chart (Matches the 3-metric layout)
+    chart.data.labels = ['Accuracy (%)', 'Latency (ms)', 'Train Time (min)'];
+    chart.data.datasets[0].data = [0, 0, 0];
+    chart.data.datasets[1].data = [0, 0, 0];
+    chart.update();
+}
+
+   async function analyze() {
+    const fileInput = document.getElementById('fileInput');
+    if(!fileInput.files[0]) return alert("Please select an X-ray image first!");
+
+    const runBtn = document.getElementById('run-btn');
+    const tag = document.getElementById('diagnosis-tag');
+    
+    runBtn.style.display = 'none';
+    tag.style.display = 'block';
+    tag.innerHTML = `<div class="spinner"></div> Computing Hilbert Space Vectors...`;
+    tag.style.background = "#eee"; tag.style.color = "#333";
+
+    const formData = new FormData();
+    formData.append('file', fileInput.files[0]);
+
+    try {
+        const res = await fetch('/predict', { method: 'POST', body: formData });
+        const data = await res.json();
+
+        document.getElementById('stats-container').style.display = 'block';
+        document.getElementById('chart-container').style.display = 'block';
+        document.getElementById('reset-btn').style.display = 'block';
+
+        // --- 1. Latency & Accuracy ---
+        document.getElementById('c-time').innerText = data.c_time + " ms";
+        document.getElementById('q-time').innerText = data.q_time + " ms";
+        document.getElementById('c-acc').innerText = data.c_acc + "%";
+        document.getElementById('q-acc').innerText = data.q_acc + "%";
+
+        // --- 2. Dynamic Parameter Scaling ---
+        const cParamsVal = data.c_params;
+        document.getElementById('c-params').innerText = cParamsVal >= 1000000 
+            ? (cParamsVal / 1000000).toFixed(1) + "M" 
+            : (cParamsVal / 1000).toFixed(1) + "K";
+        
+        document.getElementById('q-params').innerText = data.q_params;
+
+        // --- 3. Training Time Metrics ---
+        document.getElementById('c-train').innerText = data.c_train_time + " mins";
+        document.getElementById('q-train').innerText = data.q_train_time + " mins";
+
+        // --- 4. Live Summary Logic ---
+        const infoGain = (data.q_acc / data.q_params).toFixed(2);
+        const summaryBox = document.getElementById('dynamic-summary');
+        summaryBox.style.display = 'block';
+        summaryBox.innerHTML = `
+            <strong style="color:var(--primary); font-size: 16px;">Live Quantum Analysis</strong><br>
+            <div style="margin-top: 10px;">
+                <b>Information Gain:</b> ${infoGain} bits/parameter <br>
+                <b>Decision Vector:</b> Resolved in ${data.q_time}ms <br>
+                <p style="margin-top:8px; font-style:italic; opacity: 0.8;">
+                    * The VQC model resolved this specific diagnosis with ${data.confidence}% certainty using ${data.q_params} quantum weights.
+                </p>
+            </div>
+        `;
+
+        // --- 5. UPDATED: Teacher's Parameter Analysis Section ---
+        const analysisBox = document.getElementById('parameter-analysis');
+        const analysisText = document.getElementById('analysis-text');
+        
+        if (analysisBox && analysisText) {
+            analysisBox.style.display = 'block';
+            const qEfficiency = (data.q_acc / data.q_params).toFixed(3);
+
+            analysisText.innerHTML = `
+                <p><b>ResNet18:</b> Uses <b>${(data.c_params / 1000000).toFixed(1)}M parameters</b>. 
+                High parameter density allows for detailed feature extraction but makes the model "memory-heavy," 
+                increasing the risk of overfitting to background noise in the X-ray.</p>
+                
+                <p><b>Hybrid Quantum (VQC):</b> Uses only <b>${data.q_params} parameters</b>. 
+                Despite having 99% fewer parameters, it achieves high accuracy through <i>Hilbert Space Mapping</i>. 
+                This results in an efficiency ratio of <b>${qEfficiency}% per parameter</b>, proving that 
+                quantum circuits can make high-confidence predictions using mathematically dense representations 
+                rather than sheer computational bulk.</p>
+            `;
+        }
+
+        // --- 6. Diagnosis Tag & Progress Bar ---
+        tag.innerHTML = `
+            <div style="font-size: 0.7em; letter-spacing: 1.5px; margin-bottom: 5px;">AI PREDICTION</div>
+            ${data.prediction}
+            <div class="progress-container"><div id="gauge" class="progress-fill"></div></div>
+            <div style="font-size: 14px; font-weight: normal; opacity: 0.8;">Quantum Confidence: ${data.confidence}%</div>
+        `;
+        
+        const isPneumonia = data.prediction.includes("Pneumonia");
+        tag.style.background = isPneumonia ? "#ffeded" : "#e8f7ef";
+        tag.style.color = isPneumonia ? "#e55039" : "#38ada9";
+
+        setTimeout(() => { document.getElementById('gauge').style.width = data.confidence + "%"; }, 150);
+
+        // --- 7. Chart Update ---
+        chart.data.labels = ['Accuracy (%)', 'Latency (ms)', 'Train Time (min)'];
+        chart.data.datasets[0].data = [data.c_acc, data.c_time, data.c_train_time]; 
+        chart.data.datasets[1].data = [data.q_acc, data.q_time, data.q_train_time]; 
+        chart.update();
+
+    } catch (e) {
+        console.error(e);
+        tag.innerText = "Error: Quantum Backend Offline";
+        document.getElementById('reset-btn').style.display = 'block';
+    }
+}
+</script>
+</body>
+</html>
